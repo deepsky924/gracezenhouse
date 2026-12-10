@@ -27,7 +27,7 @@ A multi-page marketing and booking site for Grace Zen House, a holistic skincare
 
 - Booking happens only through Square. Every service has its own booking link, and there's a general link.
 - Visits are **by appointment only**. There are no public opening hours.
-- Studio: 7365 Carnelian St, Suite 222A, Rancho Cucamonga, CA 91730, in the Haven Village Shopping Center.
+- Studio: 7365 Carnelian St, Suite 222A, Rancho Cucamonga, CA 91730, in the Exchange Professional Center (Carnelian St & Base Line Rd). Formerly traded as Salient Beauty; same owner, address and services.
 - Contact: (626) 806-5016 · salientbeauty@icloud.com · Instagram @ggbeauty.ie. That's the only Instagram account to use; don't use @salientbeauty.ie.
 - Distance Reiki is done remotely, so it can serve clients anywhere.
 

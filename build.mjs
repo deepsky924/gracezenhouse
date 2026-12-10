@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, watch, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, extname, join, normalize } from 'node:path';
+import { dirname, extname, join, posix } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -16,6 +16,8 @@ const DIST = join(ROOT, 'dist');
 async function build() {
   // Cache-bust the data module so --serve picks up edits.
   const data = await import(`${pathToFileURL(join(SRC, 'data.mjs')).href}?t=${Date.now()}`);
+  // SEO page copy (titles, H1s, long-form sections, FAQs), kept apart from business facts.
+  const seo = (await import(`${pathToFileURL(join(SRC, 'content.mjs')).href}?t=${Date.now()}`)).default;
   const {
     site,
     owner,
@@ -119,11 +121,42 @@ async function build() {
         .join('')}
     </ol></nav>`;
 
-  const pageHead = (h1, lede) => `
+  // `kicker` is the keyword line ("Waxing in Rancho Cucamonga"); it sits inside the H1, above the display line.
+  const h1Inner = (display, kicker) =>
+    kicker ? `<span class="kicker">${kicker}</span><span class="display-line">${display}</span>` : display;
+  const pageHead = (h1, lede, kicker) => `
     <section class="page-head wrap">
-      <h1 class="display display--md">${h1}</h1>
+      <h1 class="display display--md">${h1Inner(h1, kicker)}</h1>
       ${lede ? `<p class="lede">${lede}</p>` : ''}
     </section>`;
+
+  // FAQ: visible <details> list + matching FAQPage JSON-LD (answers are plain text).
+  const faqItems = (faq) =>
+    faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${todo(a)}</p></details>`).join('');
+  const faqLd = (faq) => ({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+  });
+
+  // Long-form hub section: heading left, copy right (reuses the chapter layout).
+  // `html` is trusted, authored markup from this file or src/data.mjs.
+  const chapterSection = ({ id, h2, intro = '', html, cls = '' }) => `
+    <section class="chapter wrap ${cls}" id="${id}" aria-labelledby="${id}-title">
+      <div class="chapter__head">
+        <h2 id="${id}-title">${h2}</h2>
+        ${intro ? (intro.startsWith('<') ? intro : `<p>${intro}</p>`) : ''}
+      </div>
+      <div class="chapter__body prose">${html}</div>
+    </section>`;
+  const faqSection = (faq, { id = 'faq', h2 = 'Questions', intro = '' } = {}) =>
+    chapterSection({ id, h2, intro, html: faqItems(faq), cls: 'faq' });
+
+  const areasServed = ['Rancho Cucamonga', 'Alta Loma', 'Etiwanda', 'Upland', 'Fontana', 'Ontario'];
+  // Neighbouring areas only (the first entry is the studio's own city).
+  const nearby = areasServed.slice(1);
+  const areasLine = (what = 'The studio is in Rancho Cucamonga, easy to reach from') =>
+    `<p class="areas">${what} <strong>${nearby.slice(0, -1).join(', ')}</strong> and <strong>${nearby.at(-1)}</strong>, near the corner of Carnelian St &amp; Base Line Rd.</p>`;
 
   const cta = (
     heading = 'Book a time with Grace.',
@@ -178,7 +211,7 @@ async function build() {
   const businessId = `${site.url}/#business`;
   const business = {
     '@context': 'https://schema.org',
-    '@type': 'DaySpa',
+    '@type': ['BeautySalon', 'DaySpa'],
     '@id': businessId,
     name: site.name,
     description: site.description,
@@ -197,7 +230,9 @@ async function build() {
       addressCountry: 'US',
     },
     geo: { '@type': 'GeoCoordinates', latitude: site.geo.lat, longitude: site.geo.lng },
-    areaServed: { '@type': 'City', name: 'Rancho Cucamonga' },
+    hasMap: site.mapsUrl,
+    areaServed: ['Rancho Cucamonga', 'Alta Loma', 'Etiwanda', 'Upland', 'Fontana', 'Ontario'].map((name) => ({ '@type': 'City', name })),
+    founder: { '@type': 'Person', name: owner.name, jobTitle: 'Licensed Esthetician & Usui Reiki Master' },
     sameAs: [site.instagram.url],
   };
   const breadcrumbLd = (trail) => ({
@@ -314,6 +349,7 @@ ${body}
           <li><a href="${site.phoneHref}">${site.phone}</a></li>
           <li><a href="mailto:${site.email}">${site.email}</a></li>
           <li><a href="${site.instagram.url}"${attrs(ext)}>Instagram ${site.instagram.handle}</a></li>
+          <li><a href="${site.giftCardUrl}"${attrs(ext)}>Gift cards</a></li>
         </ul>
       </div>
       <div>
@@ -324,7 +360,7 @@ ${body}
     </div>
     <div class="wrap site-footer__base">
       <p>© ${year} ${site.name}</p>
-      <ul class="plain inline">${NAV.map(([l, h]) => `<li><a href="${h}">${l}</a></li>`).join('')}</ul>
+      <ul class="plain inline">${[...NAV, ['FAQ', '/faq/'], ['Privacy', '/privacy-policy/']].map(([l, h]) => `<li><a href="${h}">${l}</a></li>`).join('')}</ul>
     </div>
   </footer>
   <div class="mobile-bar">
@@ -388,7 +424,7 @@ ${body}
       <div class="menu__group">
         <h3 class="menu__heading">${g.name}</h3>
         <ul class="menu">${g.items
-          .map((i) => menuRow({ ...i, note: i.price == null ? 'Priced by area, confirmed when you book' : undefined, bookAs: /wax/i.test(i.name) ? i.name : `${i.name} wax` }))
+          .map((i) => menuRow({ ...i, priceLabel: i.from ? `From $${i.price}` : undefined, note: i.from ? 'Starting price, confirmed when you book' : undefined, bookAs: /wax/i.test(i.name) ? i.name : `${i.name} wax` }))
           .join('')}</ul>
       </div>`,
       )
@@ -431,7 +467,8 @@ ${body}
   const lockup = `<p class="lockup"><span>Esthetician</span><span class="lockup__rule" aria-hidden="true"></span><span>Reiki Master</span></p>`;
 
   // Detail page for any single service (facial, reiki, waxing).
-  function detailPage({ item, trail, media, related = [], extra = '', concerns = [], energy = false, voice, close = '' }) {
+  // `place` completes the H1 ("Brazilian Wax in Rancho Cucamonga"); null for remote services.
+  function detailPage({ item, trail, media, related = [], extra = '', concerns = [], energy = false, voice, close = '', place = 'in Rancho Cucamonga' }) {
     const about = [].concat(item.about ?? []);
     const blocks = [];
     if (item.includes)
@@ -450,11 +487,18 @@ ${body}
             ${item.after ? `<div><h2 class="detail__label">Afterwards</h2><p>${esc(item.after)}</p></div>` : ''}
           </section>`
         : '';
-    const faq = item.faq?.length
-      ? `<section class="faq detail__section"><h2 class="detail__label">Questions</h2>${item.faq
-          .map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`)
-          .join('')}</section>`
+    // Quick facts for scanners (and answer engines): duration, downtime, results, who should wait.
+    const glance = item.glance?.length
+      ? `<section class="glance" aria-labelledby="glance-title"><h2 id="glance-title" class="detail__label">At a glance</h2><dl>${item.glance
+          .map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${todo(v)}</dd></div>`)
+          .join('')}</dl></section>`
       : '';
+    const faq = item.faq?.length
+      ? `<section class="faq detail__section"><h2 class="detail__h2">${esc(item.faqTitle ?? `${item.name} questions`)}</h2>${faqItems(item.faq)}</section>`
+      : '';
+    const sections = [...(item.sections ?? []), ...(item.moreSections ?? [])]
+      .map((x) => `<section class="detail__section prose"${x.id ? ` id="${x.id}"` : ''}><h2 class="detail__h2">${x.h2}</h2>${x.html}</section>`)
+      .join('');
     const relatedHtml = related.length
       ? `<section class="related wrap" aria-labelledby="related-title">
           <h2 id="related-title" class="related__title">You may also like</h2>
@@ -475,7 +519,7 @@ ${body}
     ${crumbs(trail)}
     <div class="detail wrap">
       <header class="detail__head">
-        <h1 class="display display--md">${esc(item.name)}</h1>
+        <h1 class="display display--md">${esc(item.h1 ?? item.name)}${place ? `<span class="h1-place"> ${place}</span>` : ''}</h1>
         <p class="lede">${esc(item.summary)}</p>
         ${concernLine}
       </header>
@@ -489,11 +533,14 @@ ${body}
       <div class="detail__body">
         ${ph(media, '3x2', '', 'detail__media')}
         ${about.length ? `<div class="detail__about">${about.map((p) => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
+        ${glance}
         ${blocks.length ? `<div class="detail__blocks">${blocks.join('')}</div>` : ''}
         ${item.note ? `<p class="detail__note">${esc(item.note)}</p>` : ''}
         ${steps}
+        ${sections}
         ${care}
         ${faq}
+        ${place ? areasLine() : ''}
         ${extra}
       </div>
     </div>
@@ -508,14 +555,14 @@ ${body}
 
   addPage({
     path: '/',
-    title: 'Facials & Reiki in Rancho Cucamonga | Grace Zen House',
-    description:
-      'Custom facials, Usui Reiki and gentle waxing in a calm Rancho Cucamonga sanctuary. By appointment only — rated 5.0 on Google. Book online.',
+    title: seo.home.title,
+    description: seo.home.description,
+    schema: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: site.name, alternateName: 'Salient Beauty', url: `${site.url}/` }],
     bodyClass: 'is-home',
     body: `
     <section class="hero">
       <div class="hero__text">
-        <h1 class="display hero__title">Skin care that begins with <em>stillness.</em></h1>
+        <h1 class="display hero__title">${h1Inner('Skin care that begins with <em>stillness.</em>', seo.home.kicker)}</h1>
         <p class="lede hero__lede">I’m Grace — an esthetician and Reiki master. Every visit, it’s just the two of us: advanced facials for your skin, and Reiki for your nervous system.</p>
         <div class="actions">
           ${bookAny()}
@@ -528,7 +575,7 @@ ${body}
           <li>Coming back? ${bookLink(site.bookingUrl, GENERAL, 'Book your next visit', 'hero__rebook')}</li>
         </ul>
       </div>
-      ${ph('Portrait of Grace in the treatment room, soft window light', 'portrait', 'Grace, in the studio · Suite 222A, Haven Village', 'hero__portrait')}
+      ${ph('Portrait of Grace in the treatment room, soft window light', 'portrait', 'Grace, in the studio · Suite 222A, Exchange Professional Center', 'hero__portrait')}
     </section>
 
     <section class="duo" aria-labelledby="duo-title">
@@ -556,10 +603,12 @@ ${body}
     <section class="studio" aria-label="The studio">
       <div class="studio__frame ph__frame" role="img" aria-label="The treatment room: soft light, linen and a single stem"><span class="ph__label">The treatment room: soft light, linen and a single stem</span></div>
       <div class="studio__caption wrap">
-        <p class="studio__line">A private studio in Haven Village — just you, Grace, and time that’s entirely yours.</p>
+        <p class="studio__line">A private studio in the Exchange Professional Center — just you, Grace, and time that’s entirely yours.</p>
         ${linkArrow('/contact/', 'Find the studio', 'link-arrow--light')}
       </div>
     </section>
+
+    ${chapterSection({ id: 'studio-intro', h2: seo.home.spa.h2, html: seo.home.spa.html + areasLine() })}
 
     <section class="begin wrap" aria-labelledby="begin-title">
       <div class="begin__lead">
@@ -595,12 +644,11 @@ ${body}
   // ── Services hub ─────────────────────────────────────────────────────────
   addPage({
     path: '/services/',
-    title: 'Facials, Reiki & Waxing Services | Grace Zen House',
-    description:
-      'Explore holistic services at Grace Zen House in Rancho Cucamonga: 14 custom facials, Usui and distance Reiki, and gentle waxing for all genders.',
+    title: seo.services.title,
+    description: seo.services.description,
     schema: [breadcrumbLd([['Home', '/'], ['Services', '/services/']])],
     body: `
-    ${pageHead('Find your treatment.', 'Tell me what you’d like to work on and you’ll find a starting point below. Every treatment can be booked directly.')}
+    ${pageHead('Find your treatment.', 'Tell me what you’d like to work on and you’ll find a starting point below. Every treatment can be booked directly.', seo.services.kicker)}
     ${concernGuideBlock()}
 
     <section class="chapter wrap" id="facials" aria-labelledby="ch-facials">
@@ -636,6 +684,7 @@ ${body}
         <ul class="menu">
           ${menuRow({ name: 'Face', note: 'Brow, lip, chin, cheeks, full face', priceLabel: '$10–$50', href: '/services/waxing-services/', action: { href: '/services/waxing-services/', label: 'Menu' } })}
           ${menuRow({ name: 'Body', note: 'Arms, legs, back, underarms and more', priceLabel: '$15–$70', href: '/services/waxing-services/', action: { href: '/services/waxing-services/', label: 'Menu' } })}
+          ${menuRow({ name: 'Eyebrow waxing', href: '/services/waxing-services/eyebrow-waxing/', price: 20, book: waxing.pages['eyebrow-waxing'].book })}
           ${menuRow({ name: 'Brazilian wax', href: '/services/waxing-services/brazilian-wax/', price: 60, book: waxing.pages['brazilian-wax'].book })}
           ${menuRow({ name: 'Full body wax', href: '/services/waxing-services/full-body-wax/', price: 300, book: waxing.pages['full-body-wax'].book })}
         </ul>
@@ -647,15 +696,15 @@ ${body}
   // ── Facials ──────────────────────────────────────────────────────────────
   addPage({
     path: '/services/facial-treatments/',
-    title: 'Custom Facials in Rancho Cucamonga | Grace Zen House',
-    description:
-      'Hydrafacial, dermaplaning, peptide and LED brightening facials, tailored after a skin analysis. 14 treatments from $110 in Rancho Cucamonga.',
+    title: seo.facialsHub.title,
+    description: seo.facialsHub.description,
     schema: [
       breadcrumbLd([['Home', '/'], ['Services', '/services/'], ['Facial treatments', '/services/facial-treatments/']]),
+      faqLd(seo.facialsHub.faq),
     ],
     body: `
     ${crumbs([['Home', '/'], ['Services', '/services/'], ['Facial treatments', '/services/facial-treatments/']])}
-    ${pageHead('Facials for radiant, rested skin.', 'From deep hydration to advanced anti-aging, each facial is tailored using professional-grade Circadia and Hale &amp; Hush products. Not sure which? <a href="/services/#guide">Match your skin concern</a>.')}
+    ${pageHead('Facials for radiant, rested skin.', seo.facialsHub.lede, seo.facialsHub.kicker)}
     <section class="start wrap" aria-labelledby="start-title">
       ${ph('A Custom Facial in progress, warm towel and ceramic bowls', '4x5', '', 'start__media')}
       <div class="start__text">
@@ -687,7 +736,7 @@ ${body}
               <p>${esc(f.summary)}</p>
             </div>
             <div class="index__side">
-              <span class="index__price">${money(f.price)}</span>
+              <span class="index__price">${money(f.price)}${f.duration ? `<small>${esc(f.duration)}</small>` : ''}</span>
               ${bookLink(f.book, f.name)}
             </div>
           </li>`,
@@ -697,6 +746,8 @@ ${body}
     </section>`,
       )
       .join('')}
+    ${seo.facialsHub.sections.map(chapterSection).join('')}
+    ${faqSection(seo.facialsHub.faq, { h2: 'Facial questions', intro: areasLine() })}
     ${closeRhythm()}`,
   });
 
@@ -725,7 +776,8 @@ ${body}
       .join('')}</section>`;
   const facialVisitBlock = visitBlock([...facialVisit, findStudio]);
 
-  for (const f of facials) {
+  for (const base of facials) {
+    const f = { ...base, ...(seo.facials?.[base.slug] ?? {}) };
     const path = facialPath(f.slug);
     const trail = [
       ['Home', '/'],
@@ -735,11 +787,11 @@ ${body}
     ];
     addPage({
       path,
-      title: fit(
+      title: f.title ?? fit(
         [`${f.name} in Rancho Cucamonga | Grace Zen House`, `${f.name}, Rancho Cucamonga | Grace Zen House`, `${f.name} | Grace Zen House`],
         60,
       ),
-      description: fit(
+      description: f.description ?? fit(
         [
           `${f.summary} $${f.price} at Grace Zen House, Rancho Cucamonga. Book online.`,
           `${f.summary} $${f.price} in Rancho Cucamonga.`,
@@ -747,7 +799,7 @@ ${body}
         ],
         155,
       ),
-      schema: [breadcrumbLd(trail), serviceLd(f, path, 'Facial')],
+      schema: [breadcrumbLd(trail), serviceLd(f, path, 'Facial'), ...(f.faq?.length ? [faqLd(f.faq)] : [])],
       bookFor: f,
       body: detailPage({
         item: f,
@@ -765,15 +817,14 @@ ${body}
   // ── Reiki ────────────────────────────────────────────────────────────────
   addPage({
     path: '/services/reiki/',
-    title: 'Usui Reiki & Distance Reiki | Grace Zen House',
-    description:
-      'Restore balance and inner calm with Usui Reiki in Rancho Cucamonga — in-person sessions $111, or 30-minute distance Reiki $88 from home.',
-    schema: [breadcrumbLd([['Home', '/'], ['Services', '/services/'], ['Reiki', '/services/reiki/']])],
+    title: seo.reikiHub.title,
+    description: seo.reikiHub.description,
+    schema: [breadcrumbLd([['Home', '/'], ['Services', '/services/'], ['Reiki', '/services/reiki/']]), faqLd(seo.reikiHub.faq)],
     bodyClass: 'theme-energy',
     body: `
     <div class="energy-top">
       ${crumbs([['Home', '/'], ['Services', '/services/'], ['Reiki', '/services/reiki/']])}
-      ${pageHead('Reiki, for a quieter mind and body.', 'Usui Reiki helps you let go of stress and restores balance and inner calm — in the studio, or from home.')}
+      ${pageHead('Reiki, for a quieter mind and body.', 'Usui Reiki helps you let go of stress and restores balance and inner calm — in the studio, or from home.', seo.reikiHub.kicker)}
     </div>
     <section class="split wrap">
       ${ph('A quiet, dimly lit treatment room', '4x5', '', 'split__media')}
@@ -812,28 +863,26 @@ ${body}
           .join('')}
       </div>
     </section>
+    ${seo.reikiHub.sections.map(chapterSection).join('')}
+    ${faqSection(seo.reikiHub.faq, { h2: 'Reiki questions', intro: areasLine('In-studio sessions are in Rancho Cucamonga, easy to reach from') + '<p>Distance Reiki can be received from anywhere.</p>' })}
     ${closeEnergy()}`,
   });
 
-  for (const r of reiki) {
+  for (const base of reiki) {
+    const r = { ...base, ...(seo.reiki?.[base.slug] ?? {}) };
     const path = reikiPath(r.slug);
     const trail = [['Home', '/'], ['Services', '/services/'], ['Reiki', '/services/reiki/'], [r.name, path]];
     addPage({
       path,
-      title:
-        r.slug === 'reiki'
-          ? 'Reiki Healing in Rancho Cucamonga | Grace Zen House'
-          : 'Distance Reiki — Remote Sessions | Grace Zen House',
-      description:
-        r.slug === 'reiki'
-          ? 'In-person Usui Reiki in Rancho Cucamonga to ease stress, release tension and restore inner peace. $111 per session. Book online.'
-          : 'Receive the restorative benefits of Reiki from home. A 30-minute distance Reiki session with Grace Zen House, $88. Book online.',
-      schema: [breadcrumbLd(trail), serviceLd(r, path, 'Reiki')],
+      title: r.title,
+      description: r.description,
+      schema: [breadcrumbLd(trail), serviceLd(r, path, 'Reiki'), ...(r.faq?.length ? [faqLd(r.faq)] : [])],
       bookFor: r,
       body: detailPage({
         item: r,
         trail,
         energy: true,
+        place: r.slug === 'reiki' ? 'in Rancho Cucamonga' : null,
         extra: visitBlock(r.slug === 'reiki' ? [['Tell me what you need', 'Share anything on your mind — stress, sleep, tension — when you book, and I’ll shape the session around it.'], findStudio] : [['Before we begin', 'We’ll set a time when you can lie down somewhere quiet and undisturbed for the full 30 minutes.']]),
         voice: testimonials.find((t) => t.author === 'Sharon Mitchell'),
         close: closeEnergy(r),
@@ -849,13 +898,12 @@ ${body}
   // ── Waxing ───────────────────────────────────────────────────────────────
   addPage({
     path: '/services/waxing-services/',
-    title: 'Waxing Services in Rancho Cucamonga | Grace Zen House',
-    description:
-      'Gentle, detailed waxing for all genders in Rancho Cucamonga — brows from $20, Brazilian $60, full body $300. See the full menu and aftercare.',
-    schema: [breadcrumbLd([['Home', '/'], ['Services', '/services/'], ['Waxing', '/services/waxing-services/']])],
+    title: seo.waxingHub.title,
+    description: seo.waxingHub.description,
+    schema: [breadcrumbLd([['Home', '/'], ['Services', '/services/'], ['Waxing', '/services/waxing-services/']]), faqLd(seo.waxingHub.faq)],
     body: `
     ${crumbs([['Home', '/'], ['Services', '/services/'], ['Waxing', '/services/waxing-services/']])}
-    ${pageHead('Smooth, radiant skin, head to toe.', 'Gentle, detailed waxing with high-quality products for long-lasting results — suitable for all skin types, and welcoming to all genders.')}
+    ${pageHead('Smooth, radiant skin, head to toe.', seo.waxingHub.lede, seo.waxingHub.kicker)}
     <section class="menu-sheet wrap" aria-labelledby="wax-menu">
       <h2 id="wax-menu" class="menu-sheet__title">Menu &amp; pricing</h2>
       <div class="menu-sheet__cols">${waxMenu()}</div>
@@ -863,7 +911,7 @@ ${body}
         <h3 class="menu__heading">Add-ons</h3>
         <ul class="menu">${waxing.addons.map((a) => menuRow({ ...a, note: a.desc })).join('')}</ul>
       </div>
-      <p class="small muted">“Varies” prices are confirmed when you book.</p>
+      <p class="small muted">“From” prices are starting prices, confirmed when you book.</p>
     </section>
     <section class="care wrap" aria-label="Waxing care">
       <div><h2 class="detail__label">Before your wax</h2><p>${esc(waxing.before)}</p></div>
@@ -881,31 +929,38 @@ ${body}
         )
         .join('')}
     </section>
+    ${seo.waxingHub.sections.map(chapterSection).join('')}
+    ${faqSection(seo.waxingHub.faq, { h2: 'Waxing questions', intro: areasLine() })}
     ${cta('Ready for silky, smooth skin?', 'Book your wax online, or call and I’ll help you plan it.')}`,
   });
 
-  for (const [slug, w] of Object.entries(waxing.pages)) {
+  const waxMedia = {
+    'brazilian-wax': 'Folded white towels and a sprig of eucalyptus',
+    'eyebrow-waxing': 'Close-up of freshly shaped, natural-looking brows',
+    'full-body-wax': 'Warm wax and a wooden spatula on stone',
+  };
+  for (const [slug, base] of Object.entries(waxing.pages)) {
+    const w = { ...base, ...(seo.waxing?.[slug] ?? {}) };
     const path = `/services/waxing-services/${slug}/`;
     const trail = [['Home', '/'], ['Services', '/services/'], ['Waxing', '/services/waxing-services/'], [w.name, path]];
-    const other = Object.entries(waxing.pages).find(([s]) => s !== slug);
+    const others = Object.entries(waxing.pages).filter(([s]) => s !== slug);
     addPage({
       path,
-      title: `${w.name} in Rancho Cucamonga | Grace Zen House`,
+      title: w.title ?? `${w.name} in Rancho Cucamonga | Grace Zen House`,
       description:
-        slug === 'brazilian-wax'
-          ? 'Expert, discreet Brazilian waxing in Rancho Cucamonga — gentle wax, a private room and smoothness that lasts 4–6 weeks. $60. Book online.'
-          : 'Head-to-toe waxing in one comprehensive, customizable session at Grace Zen House, Rancho Cucamonga. From $300. Book a consultation.',
-      schema: [breadcrumbLd(trail), serviceLd(w, path, 'Waxing')],
+        w.description ??
+        'Head-to-toe waxing in one comprehensive, customizable session at Grace Zen House, Rancho Cucamonga. From $300. Book a consultation.',
+      schema: [breadcrumbLd(trail), serviceLd(w, path, 'Waxing'), ...(w.faq?.length ? [faqLd(w.faq)] : [])],
       bookFor: w,
       body: detailPage({
         item: w,
         trail,
-        media: slug === 'brazilian-wax' ? 'Folded white towels and a sprig of eucalyptus' : 'Warm wax and a wooden spatula on stone',
+        media: waxMedia[slug] ?? 'Warm wax and a wooden spatula on stone',
         extra: visitBlock([['Before you come', waxing.before], findStudio]),
         voice: testimonials.find((t) => t.author === 'Coleen Smith'),
         close: cta('Ready for silky, smooth skin?', 'Book your wax online, or call and I’ll help you plan it.', { ticks: false }),
         related: [
-          { name: other[1].name, price: other[1].price, summary: other[1].summary, href: `/services/waxing-services/${other[0]}/` },
+          ...others.map(([s, o]) => ({ name: o.name, price: o.price, summary: o.summary, href: `/services/waxing-services/${s}/` })),
           { name: 'Full waxing menu', summary: 'From $10 · Face, body and intimate areas', href: '/services/waxing-services/' },
         ],
       }),
@@ -920,30 +975,30 @@ ${body}
     itemListElement: [
       ...facials.map((f) => ({ name: f.name, price: f.price })),
       ...reiki.map((r) => ({ name: r.fullName, price: r.price })),
-      ...waxing.groups.flatMap((g) => g.items.filter((i) => i.price != null).map((i) => ({ name: `${i.name} wax`, price: i.price }))),
+      ...waxing.groups.flatMap((g) => g.items.map((i) => ({ name: `${i.name} wax`, price: i.price, from: i.from }))),
     ].map((o) => ({
       '@type': 'Offer',
-      price: o.price,
-      priceCurrency: 'USD',
+      ...(o.from
+        ? { priceSpecification: { '@type': 'PriceSpecification', minPrice: o.price, priceCurrency: 'USD' } }
+        : { price: o.price, priceCurrency: 'USD' }),
       itemOffered: { '@type': 'Service', name: o.name, provider: { '@id': businessId } },
     })),
   };
 
   addPage({
     path: '/pricing/',
-    title: 'Spa Menu & Pricing | Grace Zen House, Rancho Cucamonga',
-    description:
-      'Full menu and prices for facials ($110–$200), Reiki ($88–$111) and waxing ($10–$300) at Grace Zen House, Rancho Cucamonga. Book any service online.',
+    title: seo.pricing.title,
+    description: seo.pricing.description,
     schema: [breadcrumbLd([['Home', '/'], ['Pricing', '/pricing/']])],
     businessLd: { ...business, hasOfferCatalog: offerCatalog },
     body: `
-    ${pageHead('Pricing', 'Every treatment, every price. Choose a service to learn more, or book it directly — each Book link opens that service in Square.')}
+    ${pageHead('The full menu.', `Every treatment, every price. Choose a service to learn more, or book it directly: each Book link opens that service in Square. No deposit is needed, and <a href="${site.giftCardUrl}" target="_blank" rel="noopener">gift cards</a> are available for any treatment.`, seo.pricing.kicker)}
     <nav class="jump wrap" aria-label="Menu sections"><a href="#menu-facials">Facials</a><a href="#menu-reiki">Reiki</a><a href="#menu-waxing">Waxing</a></nav>
     <div class="menu-sheet wrap">
       <section id="menu-facials" class="menu-sheet__section" aria-labelledby="mf">
         <h2 id="mf" class="menu-sheet__title">Facials</h2>
         <div class="menu-sheet__cols">${facialMenu()}</div>
-        <p class="small muted">Add a customized nourishing mask to a Dermaplaning Facial for $20.</p>
+        <p class="small muted">Add a customized nourishing mask to a Dermaplaning Facial for $20. SWiCH includes a 2-week follow-up facial with LED for $90.</p>
       </section>
       <section id="menu-reiki" class="menu-sheet__section" aria-labelledby="mr">
         <h2 id="mr" class="menu-sheet__title">Reiki</h2>
@@ -956,7 +1011,7 @@ ${body}
           <h3 class="menu__heading">Waxing add-ons</h3>
           <ul class="menu">${waxing.addons.map((a) => menuRow({ ...a, note: a.desc })).join('')}</ul>
         </div>
-        <p class="small muted">“Varies” prices are confirmed when you book. Full body wax is customizable; the final price is confirmed during consultation.</p>
+        <p class="small muted">“From” prices are starting prices, confirmed when you book. Full body wax is customizable; the final price is confirmed before your appointment.</p>
       </section>
     </div>
     ${cta()}`,
@@ -965,14 +1020,24 @@ ${body}
   // ── About ────────────────────────────────────────────────────────────────
   addPage({
     path: '/about/',
-    title: 'About Grace Zen House | Esthetician & Reiki Master',
-    description:
-      'A sanctuary in Rancho Cucamonga where advanced skincare and Reiki energy healing come together. Meet the esthetician and Reiki master behind it.',
-    schema: [breadcrumbLd([['Home', '/'], ['About', '/about/']])],
+    title: seo.about.title,
+    description: seo.about.description,
+    schema: [
+      breadcrumbLd([['Home', '/'], ['About', '/about/']]),
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Person',
+        name: owner.name,
+        jobTitle: 'Licensed Esthetician & Usui Reiki Master',
+        hasCredential: owner.credentials.map((c) => ({ '@type': 'EducationalOccupationalCredential', name: c })),
+        worksFor: { '@id': businessId },
+        url: abs('/about/'),
+      },
+    ],
     body: `
     <section class="meet">
       <div class="meet__text">
-        <h1 class="display meet__title">Meet Grace.</h1>
+        <h1 class="display meet__title">${h1Inner('Meet Grace.', seo.about.kicker)}</h1>
         ${lockup}
         <p class="meet__name">${ownerName}</p>
         <ul class="creds">${creds}</ul>
@@ -1013,18 +1078,18 @@ ${body}
         <div class="voices__more">${testimonials.map((t) => quote(t)).join('')}</div>
       </div>
     </section>
+    ${chapterSection({ id: 'rename', h2: seo.about.story.h2, html: seo.about.story.html })}
     ${cta('Become part of the story.', 'I’d love to welcome you. Book your first visit online, or call with any questions.')}`,
   });
 
   // ── Contact ──────────────────────────────────────────────────────────────
   addPage({
     path: '/contact/',
-    title: 'Contact & Directions | Grace Zen House, Rancho Cucamonga',
-    description:
-      'Visit Grace Zen House at 7365 Carnelian St, Suite 222A, Rancho Cucamonga, in the Haven Village Shopping Center. By appointment. (626) 806-5016.',
+    title: seo.contact.title,
+    description: seo.contact.description,
     schema: [breadcrumbLd([['Home', '/'], ['Contact', '/contact/']])],
     body: `
-    ${pageHead('I’d love to welcome you.', 'Reach out to book your appointment, or simply ask which treatment would suit you best.')}
+    ${pageHead('I’d love to welcome you.', 'Reach out to book your appointment, or simply ask which treatment would suit you best.', seo.contact.kicker)}
     <section class="contact wrap">
       <div class="contact__details">
         <div class="contact__block">
@@ -1035,7 +1100,7 @@ ${body}
         </div>
         <div class="contact__block">
           <h2 class="footer-label">Hours</h2>
-          <p>${site.hours}. Please book your session in advance.</p>
+          <p>${site.hours}, mostly evenings. Book online at least 24 hours ahead, or call for something sooner.</p>
         </div>
         <div class="contact__block">
           <h2 class="footer-label">Get in touch</h2>
@@ -1060,7 +1125,35 @@ ${body}
         `Find the studio in the ${site.address.landmark}, Suite 222A.`,
         `Can’t make it in? <a href="${reikiPath('distance-reiki')}">Distance Reiki</a> can be received from home.`,
       ])}
-    </section>`,
+    </section>
+    ${chapterSection({ id: 'directions', h2: seo.contact.directions.h2, html: seo.contact.directions.html + areasLine() })}
+    ${linkArrow('/faq/', 'Questions about booking, payment or your first visit? See the FAQ', 'wrap')}`,
+  });
+
+  // ── FAQ ──────────────────────────────────────────────────────────────────
+  const faqAll = seo.faqPage.groups.flatMap((g) => g.items);
+  addPage({
+    path: '/faq/',
+    title: seo.faqPage.title,
+    description: seo.faqPage.description,
+    schema: [breadcrumbLd([['Home', '/'], ['FAQ', '/faq/']]), faqLd(faqAll.filter(([, a]) => !a.startsWith('[')))],
+    body: `
+    ${crumbs([['Home', '/'], ['FAQ', '/faq/']])}
+    ${pageHead(seo.faqPage.h1, 'Booking, payment, your first visit and what I do (and don’t) offer. Questions about a specific treatment are answered on its own page.', seo.faqPage.kicker)}
+    ${seo.faqPage.groups.map((g) => faqSection(g.items, { id: g.id, h2: g.h2 })).join('')}
+    ${cta('Still have a question?', 'Call or text and I’ll be happy to help, or book online whenever you’re ready.')}`,
+  });
+
+  // ── Privacy ──────────────────────────────────────────────────────────────
+  addPage({
+    path: '/privacy-policy/',
+    title: seo.privacy.title,
+    description: seo.privacy.description,
+    schema: [breadcrumbLd([['Home', '/'], ['Privacy policy', '/privacy-policy/']])],
+    body: `
+    ${crumbs([['Home', '/'], ['Privacy policy', '/privacy-policy/']])}
+    ${pageHead('Privacy policy', `Last updated ${seo.privacy.updated}.`)}
+    <section class="wrap prose legal">${seo.privacy.html}</section>`,
   });
 
   // ── 404 ──────────────────────────────────────────────────────────────────
@@ -1154,7 +1247,7 @@ const TYPES = {
 function serve(port = 4321) {
   createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
-    let rel = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
+    let rel = posix.normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, '');
     if (!rel.endsWith('/') && !extname(rel) && existsSync(join(DIST, rel, 'index.html'))) {
       res.writeHead(301, { Location: `${rel}/${url.search}` });
       return res.end();

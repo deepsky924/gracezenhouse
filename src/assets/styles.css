@@ -807,3 +807,44 @@ section.care.wrap { max-width: calc(var(--wrap) + var(--gutter) * 2); margin-bot
 @media print {
   body::after, .site-header, .mobile-bar, .cta, .ph { display: none; }
 }
+
+/* ── SEO content blocks ─────────────────────────────────────────────────── */
+/* Keyword line inside an H1, above the display line. */
+.kicker { display: block; margin-bottom: var(--s4); font: 500 0.8125rem/1.4 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--sage-deep); }
+.energy-top .kicker, .theme-energy .detail__head .kicker { color: var(--mist); }
+.hero__title .kicker { max-width: none; }
+h1 .display-line { display: block; }
+
+/* Long-form sections on hubs and detail pages. */
+.prose > * + * { margin-top: 1rem; }
+.prose p, .prose li { color: var(--umber); }
+.prose p { max-width: 38em; }
+.prose ul { padding-left: 1.2rem; }
+.prose strong { color: var(--ink); font-weight: 500; }
+.detail__h2 { font: 400 clamp(1.5rem, 1.3rem + 0.8vw, 2rem)/1.2 var(--serif); letter-spacing: -0.01em; margin: 0 0 1rem; }
+.answer { font: 300 clamp(1.15rem, 1.05rem + 0.4vw, 1.35rem)/1.5 var(--serif); color: var(--ink) !important; }
+
+/* Comparison tables (e.g. dermaplaning vs shaving). */
+.compare { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+.compare caption { text-align: left; font-size: 0.875rem; color: var(--umber); padding-bottom: 0.6rem; }
+.compare th, .compare td { text-align: left; vertical-align: top; padding: 0.75rem 0.9rem 0.75rem 0; border-bottom: 1px solid var(--stone); }
+.compare thead th { font: 500 0.75rem/1.3 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--sage-deep); }
+.compare tbody th { font-weight: 500; color: var(--ink); }
+.compare td { color: var(--umber); }
+.table-scroll { overflow-x: auto; }
+
+.areas { font-size: 0.95rem; color: var(--umber); }
+.areas strong { color: var(--ink); font-weight: 500; }
+.chapter.faq .chapter__body details:first-child { border-top: 1px solid var(--stone); }
+/* "in Rancho Cucamonga" completing a service H1. */
+.h1-place { display: block; margin-top: 0.5rem; font: italic 300 0.42em/1.2 var(--serif); letter-spacing: 0; color: var(--umber); }
+.theme-energy .h1-place { color: var(--on-dark); }
+.index__price small { display: block; font: 400 0.8rem/1.3 var(--sans); color: var(--umber); }
+.legal { max-width: 46rem; padding-bottom: var(--section); }
+.legal .detail__h2 { margin-top: var(--s7); }
+
+/* At a glance: quick facts on service pages */
+.glance { border: 1px solid color-mix(in srgb, currentColor 14%, transparent); border-radius: var(--radius); padding: clamp(1.25rem, 3vw, 2rem); }
+.glance dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--s5) var(--s7); margin: var(--s4) 0 0; }
+.glance dt { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
+.glance dd { margin: 0.25rem 0 0; }
