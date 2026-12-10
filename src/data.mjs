@@ -11,6 +11,7 @@ export const site = {
   description:
     'A sanctuary of calm where expert skincare meets energy healing. Facials, Reiki and waxing in Rancho Cucamonga.',
   bookingUrl: SQUARE,
+  giftCardUrl: 'https://app.squareup.com/gift/MLBDS5M1RT47B/order',
   phone: '(626) 806-5016',
   phoneHref: 'tel:+16268065016',
   email: 'salientbeauty@icloud.com',
@@ -21,9 +22,9 @@ export const site = {
     city: 'Rancho Cucamonga',
     region: 'CA',
     postal: '91730',
-    landmark: 'Haven Village Shopping Center',
+    landmark: 'Exchange Professional Center',
   },
-  geo: { lat: 34.1006509, lng: -117.6067755 },
+  geo: { lat: 34.1205813, lng: -117.6159792 },
   rating: { value: '5.0', count: 24 },
   reviewsUrl: 'https://www.google.com/maps/search/?api=1&query=Grace+Zen+House+Rancho+Cucamonga',
   themeColor: '#F4EEE4',
@@ -37,18 +38,16 @@ site.address.full = `${site.address.street}, ${site.address.city}, ${site.addres
 site.mapsQuery = encodeURIComponent(`${site.address.full}`);
 site.mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${site.mapsQuery}`;
 
-// PLACEHOLDER — replace with the owner's real name and credentials.
 export const owner = {
-  isPlaceholder: true,
-  name: 'Grace [Last Name]',
+  isPlaceholder: false,
+  name: 'Grace',
   title: 'Founder, Esthetician & Reiki Master',
   credentials: [
-    '[Licensed Esthetician, California — License # ______]',
-    '[Usui Reiki Master — level / lineage]',
-    '[Additional certifications, e.g. Circadia, HydraFacial]',
+    'Licensed Esthetician, California',
+    'Certified Usui Reiki Master',
   ],
   bio: [
-    'I’m a certified esthetician and Reiki master with [over a decade — confirm years] of experience. I trained in both advanced facials and the practice of Usui Reiki, so I can care for your skin and your nervous system in the same visit.',
+    'I’m a licensed esthetician and a certified Usui Reiki Master. I trained in both advanced facials and the practice of Usui Reiki, so I can care for your skin and your nervous system in the same visit.',
     'I believe everyone deserves to feel radiant in their own skin, and I tailor every session to make that happen.',
   ],
 };
@@ -92,6 +91,7 @@ export const facials = [
     slug: 'custom-facial',
     name: 'Custom Facial',
     price: 150,
+    duration: '90 min',
     book: sq('ZCQVYNXTRGPSWUOVGTBINXHJ'),
     summary: 'A personalized facial designed specifically for your skin’s needs. Ideal for both men and women.',
     benefits: ['Addresses individual skin concerns', 'Nourishment', 'Relaxation', 'Skin restoration'],
@@ -102,6 +102,7 @@ export const facials = [
     slug: 'dermaplaning-facial',
     name: 'Dermaplaning Facial',
     price: 130,
+    duration: '90 min',
     book: sq('XPPW22DJX4ZB4PHS3D7PLJBW'),
     summary: 'Removes peach fuzz (vellus hair) and dead skin for an instantly smoother, brighter surface.',
     about:
@@ -124,6 +125,7 @@ export const facials = [
     slug: 'microdermabrasion',
     name: 'Microdermabrasion',
     price: 150,
+    duration: '90 min',
     book: sq('TIE7HVRW7ZWIYDFVNFB3PW2Y'),
     summary:
       'Professional microdermabrasion paired with award-winning Circadia products and an antioxidant Cocoa Enzyme treatment.',
@@ -154,14 +156,15 @@ export const facials = [
   },
   {
     slug: 'hydrafacial',
-    name: 'Hydrafacial',
+    name: 'Hydrofacial',
     price: 150,
+    duration: '90 min',
     book: sq('MIZ5KR53GO4Q6TZPIMJUBSBL'),
     summary: 'A deep cleansing and hydrating facial — cleanse, extract and hydrate in a single treatment.',
     includes: [
       'Double cleanse',
       'Skin analysis',
-      'Hydrafacial system',
+      'Hydro facial system',
       'Enzyme treatment',
       'Extractions',
       'Hydrojelly mask',
@@ -179,6 +182,7 @@ export const facials = [
     slug: 'beyond-botox-facial',
     name: 'Beyond Botox Facial',
     price: 200,
+    duration: '120 min',
     book: sq('EXPVABQPO56F3LJQNFSW5LJJ'),
     summary: 'An advanced, needle-free anti-aging facial for a lifted, firmer-looking complexion.',
     includes: [
@@ -205,6 +209,7 @@ export const facials = [
     slug: 'swich-treatment',
     name: 'SWiCH Treatment',
     price: 165,
+    duration: '90 min',
     book: sq('F2SIVMT5C2UFDKUAG3C2UJUP'),
     summary:
       'Circadia’s signature alternative to chemical peels. It stimulates the skin’s natural repair mechanisms without causing damage.',
@@ -216,6 +221,7 @@ export const facials = [
     slug: 'firming-peptide-facial',
     name: 'Firming Peptide Facial',
     price: 165,
+    duration: '120 min',
     book: sq('PBQ3MB3DEMJTHO3A7QVEGFYB'),
     summary: 'Advanced peptide technology combined with antioxidants and dermal regeneration science.',
     about:
@@ -236,6 +242,7 @@ export const facials = [
     slug: 'c-peptide-facial',
     name: 'C Peptide Facial',
     price: 175,
+    duration: '90 min',
     book: sq('UXXUG7A2AJLUR7BQDPLFIBFO'),
     summary: 'Designed to renew and revitalize aging skin with vitamin C and anti-aging peptides.',
     includes: [
@@ -257,6 +264,7 @@ export const facials = [
     slug: 'brightening-facial-with-led',
     name: 'Brightening Facial with LED',
     price: 180,
+    duration: '90 min',
     book: sq('5HRLICNCSFTAZ62VZ7IN7PGT'),
     summary: 'A luxurious facial designed to soften visible signs of aging and restore luminosity.',
     includes: ['Raspberry Enzyme Mask', 'Australian Super-Berries', 'LED red light therapy'],
@@ -268,6 +276,7 @@ export const facials = [
     slug: 'oxygen-rx-facial',
     name: 'Oxygen RX Facial',
     price: 155,
+    duration: '120 min',
     book: sq('JN5SC77NPHIHJOK5C5IVH42U'),
     summary: 'Oxygen is introduced into the skin to support healthier skin function. Suitable for all skin types.',
     includes: ['Acne', 'Rosacea', 'Sensitive skin', 'Inflamed skin', 'Pre-event glow'],
@@ -288,6 +297,7 @@ export const facials = [
     slug: 'sensitive-skin-facial',
     name: 'Sensitive Skin Facial',
     price: 115,
+    duration: '90 min',
     book: sq('OLLMNLGLMOYSFAVKMCUNXK2J'),
     summary: 'A calming treatment for sensitive skin, using Hale & Hush products.',
     benefits: ['Calms irritation', 'Calms redness', 'Soothes itchiness', 'Deep hydration', 'Supports the skin barrier'],
@@ -297,6 +307,7 @@ export const facials = [
     slug: 'acneic-skin-facial',
     name: 'Acneic Skin Facial',
     price: 110,
+    duration: '90 min',
     book: sq('DSKOUHZAEZ7YVR2U3P6CFYS4'),
     summary: 'Designed for normal to oily skin that’s prone to breakouts and congestion.',
     benefits: ['Purifying', 'Clarifying', 'Brightening', 'Balances oil', 'Helps clear breakouts', 'Reduced congestion'],
@@ -306,6 +317,7 @@ export const facials = [
     slug: 'triple-berry-brightening',
     name: 'Triple Berry Brightening Facial',
     price: 155,
+    duration: '90 min',
     book: sq('H3YSR4DE2I5YSUOGPL2XUDSW'),
     summary: 'Australian Riberry, Muntries and Pepperberries for bright, deeply hydrated skin.',
     benefits: ['Brightens skin', 'Deep hydration', 'Revives dull skin', 'Helps with sun damage', 'Helps with hyperpigmentation'],
@@ -316,6 +328,7 @@ export const facials = [
     slug: 'customized-back-facial',
     name: 'Customized Back Facial',
     price: 155,
+    duration: '90 min',
     book: sq('GKZWAXJG36GLUSYVP6V77AKX'),
     summary: 'A deep-cleansing back treatment, customized to what your skin needs.',
     benefits: ['Acne', 'Pigmentation', 'Aging skin', 'Individual skin concerns'],
@@ -431,7 +444,7 @@ export const waxing = {
     {
       name: 'Face',
       items: [
-        ['Brow', 20, 'IQEQUOKTU7LMX32TP272NS7C'],
+        ['Brow', 20, 'IQEQUOKTU7LMX32TP272NS7C', '/services/waxing-services/eyebrow-waxing/'],
         ['Nose', 10, 'FWXPW6S4NVG6HECM5OLICPFB'],
         ['Upper lip', 10, 'SMNDIKIUAZV3QYGFLJ3TBSGD'],
         ['Chin', 10, 'WYAVD6ZCFYSLDPJPDBUPLDGM'],
@@ -448,10 +461,10 @@ export const waxing = {
         ['Underarms', 25, '6CC5MNYWBVFGU3KQE7R6TDZ3'],
         ['Half arm', 30, 'FVTXDICDMZTT53D7W2UV4FK7'],
         ['Full arm', 45, 'JQ3AVYIV6INHMO3QBSTEYV3J'],
-        ['Chest', null, 'WIPPE2YL6P2FN2JVHAVYPU6K'],
-        ['Stomach', null, 'AXPFJD7YLZNZWTIDB4LWWHTD'],
+        ['Chest', 90, 'WIPPE2YL6P2FN2JVHAVYPU6K', undefined, true],
+        ['Stomach', 30, 'AXPFJD7YLZNZWTIDB4LWWHTD', undefined, true],
         ['Half back', 35, '3JUBUIGJJBX5JO2WUVD5M5RR'],
-        ['Full back', null, 'CX25FDHUKO6HXIWTD36ZS5CD'],
+        ['Full back', 90, 'CX25FDHUKO6HXIWTD36ZS5CD', undefined, true],
         ['Back strip', 15, 'OXRK4J6BNACTGEBMEN4T3OMR'],
         ['Half legs', 45, 'CVZSVQ4YWFN3AY5GTHTMWXMK'],
         ['Full legs', 70, 'Z7Q4YCELCUBQWFELFKP43QB6'],
@@ -473,7 +486,8 @@ export const waxing = {
     },
   ].map((g) => ({
     ...g,
-    items: g.items.map(([name, price, id, href]) => ({ name, price, book: sq(id), href })),
+    // A 5th `true` marks a starting price ("From $90"); the final price depends on the area.
+    items: g.items.map(([name, price, id, href, from]) => ({ name, price, from: !!from, book: sq(id), href })),
   })),
   addons: [
     {
@@ -486,7 +500,7 @@ export const waxing = {
       name: 'Hydrojelly mask (small area)',
       price: 15,
       book: sq('BIUH2X55CUB2HTZXYUJJCQH2'),
-      desc: 'Hydrates, soothes, moisturizes and calms inflammation after waxing.',
+      desc: 'Hydrates, soothes, moisturizes and calms inflammation after waxing. $15 for small areas (brows, cheeks, feet, bikini line); $20 for larger areas such as the Brazilian, back, chest or legs.',
     },
   ],
   before:
@@ -517,6 +531,29 @@ export const waxing = {
       after:
         'Avoid hot baths, steam rooms, exercise, tight clothing and sexual activity for 24 hours. Exfoliate gently after 2–3 days, and wear breathable cotton underwear.',
     },
+    'eyebrow-waxing': {
+      name: 'Eyebrow Waxing',
+      price: 20,
+      book: sq('IQEQUOKTU7LMX32TP272NS7C'),
+      summary: 'Clean, natural-looking brows, shaped to suit your face and the way your brows grow.',
+      about: [
+        'A brow wax tidies the hair between and under your brows, and lifts stray hairs from the edges, so your natural shape looks clean and defined. I map the shape to your bone structure and growth pattern first, so the result looks like your brows on a good day, not a stencil.',
+      ],
+      benefits: [
+        'A clean, defined shape that lasts weeks',
+        'Shaped to your face, not a template',
+        'Gentle wax suited to the delicate eye area',
+        'For all genders: tidy and natural, or more defined',
+      ],
+      steps: [
+        'We talk about the look you want: natural and tidy, or more defined.',
+        'Your brows are brushed, mapped and the skin cleansed.',
+        'Warm wax is applied in small sections to the hairs to be removed, then lifted away.',
+        'A soothing product calms the skin, and you check the shape in the mirror.',
+      ],
+      after:
+        'Skip makeup, exfoliants and retinoids on the area for 24 hours, and avoid heat, saunas and direct sun for the rest of the day.',
+    },
     'full-body-wax': {
       name: 'Full Body Wax',
       price: 300,
@@ -525,7 +562,7 @@ export const waxing = {
       summary: 'Head-to-toe smoothness in one comprehensive session.',
       about: [
         'From face to legs, arms, back and intimate areas, unwanted hair is carefully removed with efficiency and skill. Ideal before vacations and weddings, or whenever you want a completely fresh start.',
-        'A full body wax typically covers full legs, arms, underarms, back, chest and stomach as needed, the bikini area and face. The package can be customized to include or exclude specific areas, and a consultation beforehand makes sure it matches your preferences.',
+        'The full body wax includes a Brazilian, butt, underarms, half legs, back, full arms and belly. Want to add or swap an area? Mention it when you book and we’ll confirm the details before your appointment.',
       ],
     },
   },
